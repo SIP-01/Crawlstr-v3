@@ -632,6 +632,12 @@ export function ListsPanel({
               <p className="text-sm">No lists yet.</p>
               <p className="text-xs mt-1">Paste links or upload a file above — your lists stay on this device.</p>
             </div>
+          ) : visibleLists.length === 0 ? (
+            <div className="py-8 text-center text-muted-foreground">
+              <Tags className="h-8 w-8 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">No lists match “{topicFilter}”.</p>
+              <Button className="mt-3" size="sm" variant="outline" onClick={() => setTopicFilter('all')}>Clear topic filter</Button>
+            </div>
           ) : (
             <div className="space-y-3">
               {visibleLists.map((list) => {

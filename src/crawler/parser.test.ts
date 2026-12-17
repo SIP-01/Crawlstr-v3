@@ -26,7 +26,9 @@ describe('C-1 end-to-end: pre-1970 dates never reach the wire', () => {
 
   it('parser extracts up to four concise h1 and h2 headings', () => {
     const parsed = parsePage(
-      page('<h1>Privacy resource guide</h1><h2>Open source tools</h2><h3>Ignored heading level</h3>'),
+      '<!doctype html><html><head><title>Test Page</title></head><body>' +
+        '<h1>Privacy resource guide</h1><h2>Open source tools</h2><h3>Ignored heading level</h3>' +
+        '<p>' + 'word '.repeat(20) + '</p></body></html>',
       'https://example.com/reference',
     );
     expect(parsed.headings).toEqual(['Privacy resource guide', 'Open source tools']);

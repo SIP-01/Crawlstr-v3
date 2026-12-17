@@ -7,7 +7,7 @@
  * indexes the service's pages with role/proto tags so agents can find it.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -19,7 +19,9 @@ import {
   Loader2,
   Play,
   Rocket,
+  Search,
   Send,
+  Tags,
   Trash2,
   Upload,
   X,
@@ -74,6 +76,7 @@ import {
   type LinkList,
   type PublishedListing,
 } from '@/crawler/lists';
+import { normalizeSIP01Topics, SIP01_TOPIC_VOCABULARY } from '@/crawler/topics';
 import { cn } from '@/lib/utils';
 
 interface Status {
@@ -103,7 +106,7 @@ export interface ListsPanelProps {
   onStart: () => void;
   onIndexList: (
     urls: string[],
-    opts: { role?: string; proto?: string; followLinks?: boolean },
+    opts: { role?: string; proto?: string; followLinks?: boolean; topics?: string[] },
     onProgress?: (done: number, total: number) => void,
   ) => Promise<{ added: number; refused: number }>;
   onListsChanged: () => void;
@@ -134,6 +137,11 @@ export function ListsPanel({
   /* ---- Lists state ---- */
   const [lists, setLists] = useState<LinkList[]>([]);
   const [followLinks, setFollowLinks] = useState(false);
+  const [listTopics, setListTopics] = useState<string[]>([]);
+  const [topicSearch, setTopicSearch] = useState('');
+  const [customTopic, setCustomTopic] = useState('');
+  const [topicFilter, setTopicFilter] = useState('all');
+  const [listSort, setListSort] = useState<'newest' | 'largest' | 'name'>('newest');
   const [indexing, setIndexing] = useState<Record<string, { done: number; total: number }>>({});
   const [indexStatus, setIndexStatus] = useState<Status | null>(null);
 
@@ -172,8 +180,45 @@ export function ListsPanel({
   }, []);
 
   /* ------------------------------------------------------------------ */
-  /* Add links                                                           */
+  /* Add links + shared topic taxonomy                                    */
   /* ------------------------------------------------------------------ */
+
+  const topicSuggestions = useMemo(() => {
+    const query = topicSearch.trim().toLowerCase();
+    return SIP01_TOPIC_VOCABULARY
+      .filter((topic) => !listTopics.includes(topic) && (!query || topic.includes(query)))
+      .slice(0, 16);
+  }, [topicSearch, listTopics]);
+
+  const filterTopics = useMemo(
+    () => [...new Set(lists.flatMap((list) => list.topics ?? []))].sort(),
+    [lists],
+  );
+
+  const visibleLists = useMemo(() => {
+    const filtered = lists.filter((list) =>
+      topicFilter === 'all' || (list.topics ?? []).includes(topicFilter),
+    );
+    return filtered.sort((a, b) => {
+      if (listSort === 'largest') return b.urls.length - a.urls.length;
+      if (listSort === 'name') return a.name.localeCompare(b.name);
+      return b.createdAt - a.createdAt;
+    });
+  }, [lists, topicFilter, listSort]);
+
+  const addTopic = (value: string) => {
+    const next = normalizeSIP01Topics([...listTopics, value]);
+    if (next.length === listTopics.length) {
+      setAddStatus({
+        kind: 'warn',
+        text: listTopics.length >= 8 ? 'SIP-01 supports at most eight topic tags per observation.' : 'That tag is invalid or already selected.',
+      });
+      return;
+    }
+    setListTopics(next);
+    setTopicSearch('');
+    setAddStatus(null);
+  };
 
   const textPreview = addFile ? null : parseUrlList(addText);
 
@@ -207,11 +252,14 @@ export function ListsPanel({
         setAddStatus({ kind: 'err', text: 'No usable URLs found — paste links or pick a file first.' });
         return;
       }
-      const list = await saveList({ name: addName, urls: parsed.urls, source });
+      const list = await saveList({ name: addName, urls: parsed.urls, source, topics: listTopics });
       setAddName('');
       setAddText('');
       setAddFile(null);
       setAddFileParsed(null);
+      setListTopics([]);
+      setTopicSearch('');
+      setCustomTopic('');
       if (fileInputRef.current) fileInputRef.current.value = '';
       await reloadLists();
       onListsChanged();
@@ -238,7 +286,7 @@ export function ListsPanel({
     try {
       const result = await onIndexList(
         list.urls,
-        { role: list.role, proto: list.proto, followLinks },
+        { role: list.role, proto: list.proto, followLinks, topics: list.topics },
         (done, total) => setIndexing((prev) => ({ ...prev, [list.id]: { done, total } })),
       );
       setIndexStatus({
@@ -431,7 +479,15 @@ export function ListsPanel({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div
+            className="space-y-2 rounded-lg border border-dashed p-3"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              void handleFilePick(event.dataTransfer.files?.[0] ?? null);
+            }}
+          >
+            <div className="flex flex-wrap items-center gap-3">
             <input
               ref={fileInputRef}
               type="file"
@@ -458,6 +514,8 @@ export function ListsPanel({
                 </button>
               </span>
             )}
+            </div>
+            <p className="text-xs text-muted-foreground">Drop a URL file here, or tap Upload a file. TXT, CSV, JSON, Markdown and TSV are supported.</p>
           </div>
 
           {textPreview && addText.trim() && (
@@ -467,6 +525,53 @@ export function ListsPanel({
               {textPreview.truncated && ' · truncated to 50,000'}
             </p>
           )}
+
+          <div className="space-y-3 rounded-lg border p-4">
+            <div className="flex items-center gap-2">
+              <Tags className="h-4 w-4 text-primary" />
+              <div>
+                <p className="text-sm font-semibold">Topic tags</p>
+                <p className="text-xs text-muted-foreground">Apply up to eight shared SIP-01 topics to every page in this list. Crawlstr also derives topics from page metadata.</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {listTopics.map((topic) => (
+                <Badge key={topic} variant="default" className="gap-1">
+                  {topic}
+                  <button type="button" aria-label={'Remove ' + topic} onClick={() => setListTopics((current) => current.filter((value) => value !== topic))}>
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ))}
+              {listTopics.length === 0 && <span className="text-xs text-muted-foreground">No manual tags selected — page-level classification remains active.</span>}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input value={topicSearch} onChange={(event) => setTopicSearch(event.target.value)} placeholder="Search canonical topics…" className="pl-9" />
+              </div>
+              <Input
+                value={customTopic}
+                onChange={(event) => setCustomTopic(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ',') {
+                    event.preventDefault();
+                    for (const value of customTopic.split(',').map((item) => item.trim()).filter(Boolean)) addTopic(value);
+                    setCustomTopic('');
+                  }
+                }}
+                placeholder="Custom tag · press Enter"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {topicSuggestions.map((topic) => (
+                <Button key={topic} type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={listTopics.length >= 8} onClick={() => addTopic(topic)}>
+                  + {topic}
+                </Button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{listTopics.length}/8 tags · searchable by SIP-01 topic filters</p>
+          </div>
 
           <div className="flex items-center gap-3">
             <Button
@@ -495,6 +600,23 @@ export function ListsPanel({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Select value={topicFilter} onValueChange={setTopicFilter}>
+              <SelectTrigger><SelectValue placeholder="Filter by topic" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All topics</SelectItem>
+                {filterTopics.map((topic) => <SelectItem key={topic} value={topic}>{topic}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={listSort} onValueChange={(value) => setListSort(value as 'newest' | 'largest' | 'name')}>
+              <SelectTrigger><SelectValue placeholder="Sort lists" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">Newest first</SelectItem>
+                <SelectItem value="largest">Largest first</SelectItem>
+                <SelectItem value="name">Name A–Z</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Switch id="follow-links" checked={followLinks} onCheckedChange={setFollowLinks} />
@@ -512,7 +634,7 @@ export function ListsPanel({
             </div>
           ) : (
             <div className="space-y-3">
-              {lists.map((list) => {
+              {visibleLists.map((list) => {
                 const progress = indexing[list.id];
                 return (
                   <div key={list.id} className="rounded-lg border p-3 space-y-2">
@@ -536,6 +658,9 @@ export function ListsPanel({
                               {list.proto}
                             </Badge>
                           )}
+                          {(list.topics ?? []).map((topic) => (
+                            <Badge key={topic} variant="outline" className="text-xs">{topic}</Badge>
+                          ))}
                           <span className="text-xs text-muted-foreground">
                             {new Date(list.createdAt).toLocaleDateString()}
                           </span>

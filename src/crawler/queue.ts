@@ -128,6 +128,51 @@ export async function addToQueue(job: CrawlJob): Promise<void> {
   await database.put('queue', job);
 }
 
+export type QueueUpsertResult = 'inserted' | 'updated' | 'full';
+
+/**
+ * Upsert imported metadata without replacing the state of an existing crawl.
+ * Existing priority, depth, retry timing, followLinks and service metadata win;
+ * new canonical topics are merged within SIP-01's eight-tag limit.
+ *
+ * The read/merge/count/write sequence lives in one readwrite transaction so
+ * simultaneous imports in other tabs cannot push the queue over its ceiling.
+ */
+export async function upsertQueuedJob(
+  job: CrawlJob,
+  maxQueueSize = 150_000,
+): Promise<QueueUpsertResult> {
+  const database = await initDB();
+  const tx = database.transaction('queue', 'readwrite');
+  const existing = await tx.store.get(job.url);
+
+  if (existing) {
+    const topics = normalizeSIP01Topics([
+      ...(existing.topics ?? []),
+      ...(job.topics ?? []),
+    ]);
+    const merged: CrawlJob = {
+      ...existing,
+      ...(job.role && !existing.role ? { role: job.role } : {}),
+      ...(job.proto && !existing.proto ? { proto: job.proto } : {}),
+      ...(topics.length > 0 ? { topics } : {}),
+    };
+    await tx.store.put(merged);
+    await tx.done;
+    return 'updated';
+  }
+
+  const queueSize = await tx.store.count();
+  if (queueSize >= maxQueueSize) {
+    await tx.done;
+    return 'full';
+  }
+
+  await tx.store.put(job);
+  await tx.done;
+  return 'inserted';
+}
+
 export async function getNextJob(): Promise<CrawlJob | null> {
   const database = await initDB();
   const tx = database.transaction('queue', 'readonly');

@@ -20,7 +20,7 @@ describe('SIP-01 topic taxonomy', () => {
     const input = {
       title: 'Bitcoin privacy tools for Nostr',
       description: 'A guide to open source privacy software.',
-      keywords: ['bitcoin', 'nostr', 'privacy'],
+      keywords: ['bitcoin', 'nostr', 'privacy', 'open source'],
       url: 'https://example.com/guides/privacy',
     };
     const first = deriveSIP01Topics(input);

@@ -62,8 +62,10 @@ export function parsePage(html: string, baseUrl: string): ParsedPage {
   // Keywords → SIP-01 topic tags (validated against TOPIC_RE at build time)
   const keywordsRaw = doc.querySelector('meta[name="keywords"]')?.getAttribute('content')?.trim() ?? '';
   const keywords = keywordsRaw
-    ? keywordsRaw.split(',').map((k) => k.trim()).filter(Boolean).slice(0, 8)
-    : [];
+    .split(',')
+    .map((k) => k.trim())
+    .filter((k) => k.length > 1 && k.length < 60)
+    .slice(0, 20);
 
   // First headings are strong topical evidence; mirror Indexstr's four-heading limit.
   const headings: string[] = [];

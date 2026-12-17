@@ -304,7 +304,7 @@ export function ListsPanel({
         kind: result.added > 0 || result.updated > 0 ? 'ok' : 'warn',
         text: `"${list.name}": ${result.added.toLocaleString()} new URLs queued, ${result.updated.toLocaleString()} existing jobs updated${
           result.refused > 0 ? `, ${result.refused.toLocaleString()} skipped (invalid, private or queue full)` : ''
-        }.${result.added > 0 && !isRunning ? ' Press Start Crawling to begin.' : ''}`,
+        }.${(result.added > 0 || result.updated > 0) && !isRunning ? ' Press Start Crawling to begin.' : ''}`,
       });
     } catch (error) {
       setIndexStatus({ kind: 'err', text: error instanceof Error ? error.message : 'Indexing failed' });

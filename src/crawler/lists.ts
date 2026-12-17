@@ -14,6 +14,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 
 import { normalizeIndexUrl } from './webIndex';
+import { normalizeSIP01Topics } from './topics';
 
 /** Hard cap on URLs per list — a bigger import is truncated (with a note). */
 export const MAX_LIST_URLS = 50_000;
@@ -32,6 +33,8 @@ export interface LinkList {
   /** When set, jobs from this list are indexed with these capability tags. */
   role?: string;
   proto?: string;
+  /** Shared SIP-01 topics applied to every URL in the list. */
+  topics?: string[];
 }
 
 /** A kind 39698 capability announcement this device published. */
@@ -113,6 +116,7 @@ export async function saveList(input: {
   source: 'paste' | 'file';
   role?: string;
   proto?: string;
+  topics?: string[];
 }): Promise<LinkList> {
   const database = await getDB();
   const now = Date.now();
@@ -125,6 +129,7 @@ export async function saveList(input: {
     source: input.source,
     ...(input.role ? { role: input.role } : {}),
     ...(input.proto ? { proto: input.proto } : {}),
+    topics: normalizeSIP01Topics(input.topics ?? []),
   };
   await database.put('lists', list);
   cache = [list, ...(cache ?? [])];

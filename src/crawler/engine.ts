@@ -50,6 +50,7 @@ import { retryBackoffMs, isRetryable } from './backoff';
 import {
   initDB,
   addToQueue,
+  upsertQueuedJob,
   claimNextJob,
   removeFromQueue,
   isQueued,
@@ -82,6 +83,9 @@ import {
  *  `crawlstr/v3` so indexers and stats dashboards can distinguish v1/v2/v3
  *  Crawlstr traffic from Indexstr). */
 export const CRAWLER_SOURCE = 'crawlstr/v3';
+
+/** Maximum number of pending crawl jobs accepted by bulk imports. */
+const MAX_QUEUE_SIZE = 150_000;
 
 /** What one scouting session accomplished — for the completion summary. */
 export interface SessionSummary {
@@ -392,8 +396,9 @@ export class CrawlerEngine {
     urls: string[],
     opts: { role?: string; proto?: string; followLinks?: boolean; topics?: string[] } = {},
     onProgress?: (done: number, total: number) => void,
-  ): Promise<{ added: number; refused: number }> {
+  ): Promise<{ added: number; updated: number; refused: number }> {
     let added = 0;
+    let updated = 0;
     let refused = 0;
     const CHUNK = 500;
     const topics = normalizeSIP01Topics(opts.topics ?? []);
@@ -410,7 +415,7 @@ export class CrawlerEngine {
           refused++;
           continue;
         }
-        await addToQueue({
+        const result = await upsertQueuedJob({
           url: normalized,
           priority: 0.9,
           depth: 0,
@@ -419,8 +424,11 @@ export class CrawlerEngine {
           ...(opts.role ? { role: opts.role } : {}),
           ...(opts.proto ? { proto: opts.proto } : {}),
           ...(topics.length > 0 ? { topics } : {}),
-        });
-        added++;
+        }, MAX_QUEUE_SIZE);
+
+        if (result === 'inserted') added++;
+        else if (result === 'updated') updated++;
+        else refused++;
       }
       onProgress?.(Math.min(i + CHUNK, urls.length), urls.length);
       // Yield between chunks so a large import never freezes the UI.
@@ -430,7 +438,7 @@ export class CrawlerEngine {
     this.wake();
     this.stats.queueSize = await getQueueSize();
     this.emitStats();
-    return { added, refused };
+    return { added, updated, refused };
   }
 
   /**

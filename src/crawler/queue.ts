@@ -18,6 +18,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { NostrEvent } from '@nostrify/nostrify';
 import type { CrawlJob } from './types';
+import { normalizeSIP01Topics } from './topics';
 import type { FreshnessUpdate } from './freshness';
 
 /** Upper bound for held observations. On overflow the OLDEST entry is

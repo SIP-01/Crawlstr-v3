@@ -94,7 +94,7 @@ flowchart TD
 The app ships **no bundled link lists** — the corpus is yours.
 
 - **Lists tab** — paste links or upload a file (.txt, .csv, .json — any text with URLs in it). Lists are saved on this device (IndexedDB), normalized and deduped per SIP-01 §7, and indexed only when you press **Index now**. The list *is* the crawl plan: links are not followed from its pages unless you enable it.
-- **Shared topic taxonomy** — Crawlstr and Indexstr use the same canonical topic IDs and deterministic page-metadata classifier. List-level tags travel with each queued URL; page-derived tags fill remaining slots before a SIP-01 kind 39697 event is published. Custom IDs are normalized to lowercase hyphenated values.
+- **Shared topic taxonomy** — Crawlstr and Indexstr use the same canonical topic IDs and identical deterministic scoring over meta keywords, title, the first four H1/H2 headings, description and URL path. List-level tags travel with each queued URL; page-derived tags fill remaining slots before a SIP-01 kind 39697 event is published. Custom IDs are normalized to lowercase hyphenated values.
 - **Submit your service** — publishes a kind 39698 capability announcement (ORBSTR) signed by your device indexer key, and queues your service pages as observations carrying `role`/`proto` tags. Withdraw replaces the listing with a "withdrawn" status.
 
 ## Why it's different

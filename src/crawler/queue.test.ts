@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import 'fake-indexeddb/auto';
+
+import { beforeEach, describe, it, expect } from 'vitest';
 import type { CrawlJob } from './types';
+import { addToQueue, clearQueue, getNextJob, getQueueSize, initDB, upsertQueuedJob } from './queue';
 
 /**
  * The scheduling invariant the audit flagged: the old getNextJob looked at
@@ -58,5 +61,84 @@ describe('ready-job scheduling (audit finding #3)', () => {
 
   it('returns null on an empty queue', () => {
     expect(pickReadyJob([], Date.now())).toBeNull();
+  });
+});
+
+
+describe('upsertQueuedJob', () => {
+  beforeEach(async () => {
+    await initDB();
+    await clearQueue();
+  });
+
+  it('merges only metadata into an existing job and preserves its crawl state', async () => {
+    const url = 'https://service.example.com/';
+    await addToQueue({
+      url,
+      priority: 0.7,
+      depth: 2,
+      attempts: 3,
+      lastAttempt: 123,
+      role: 'tool',
+      proto: 'mcp',
+      followLinks: true,
+      topics: ['nostr'],
+    });
+
+    const result = await upsertQueuedJob({
+      url,
+      priority: 0.9,
+      depth: 0,
+      attempts: 0,
+      role: 'website',
+      proto: 'http',
+      followLinks: false,
+      topics: ['privacy', 'nostr'],
+    });
+
+    expect(result).toBe('updated');
+    expect(await getQueueSize()).toBe(1);
+    expect(await getNextJob()).toMatchObject({
+      url,
+      priority: 0.7,
+      depth: 2,
+      attempts: 3,
+      lastAttempt: 123,
+      role: 'tool',
+      proto: 'mcp',
+      followLinks: true,
+      topics: ['nostr', 'privacy'],
+    });
+  });
+
+  it('enforces the queue ceiling for new jobs but still permits metadata updates', async () => {
+    await expect(upsertQueuedJob({
+      url: 'https://first.example.com/',
+      priority: 0.9,
+      depth: 0,
+      attempts: 0,
+    }, 1)).resolves.toBe('inserted');
+
+    await expect(upsertQueuedJob({
+      url: 'https://second.example.com/',
+      priority: 0.9,
+      depth: 0,
+      attempts: 0,
+    }, 1)).resolves.toBe('full');
+
+    await expect(upsertQueuedJob({
+      url: 'https://first.example.com/',
+      priority: 0.1,
+      depth: 0,
+      attempts: 0,
+      topics: ['bitcoin'],
+    }, 1)).resolves.toBe('updated');
+
+    expect(await getQueueSize()).toBe(1);
+    expect(await getNextJob()).toMatchObject({
+      url: 'https://first.example.com/',
+      priority: 0.9,
+      topics: ['bitcoin'],
+    });
   });
 });

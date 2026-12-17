@@ -318,6 +318,37 @@ describe('seed metadata + bulk import (lists & services)', () => {
     expect(job?.proto).toBe('http');
     expect(job?.followLinks).toBe(false);
   });
+  
+  it('merges topic tags into an existing job without replacing its crawl or service metadata', async () => {
+    const engine = new CrawlerEngine();
+    await engine.init();
+    const url = 'https://service-meta.example.com/';
+    await engine.seedUrl(url, 0.7, {
+      role: 'tool',
+      proto: 'mcp',
+      followLinks: true,
+    });
+
+    const result = await engine.importUrls(
+      [url],
+      { topics: ['Nostr', 'Privacy'], followLinks: false, role: 'website', proto: 'http' },
+    );
+
+    expect(result).toEqual({ added: 0, updated: 1, refused: 0 });
+    expect(await getQueueSize()).toBe(1);
+    const job = await getNextJob();
+    expect(job).toMatchObject({
+      url,
+      priority: 0.7,
+      depth: 0,
+      attempts: 0,
+      role: 'tool',
+      proto: 'mcp',
+      followLinks: true,
+      topics: ['nostr', 'privacy'],
+    });
+  });
+
 });
 
 /**

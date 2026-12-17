@@ -108,7 +108,7 @@ export interface ListsPanelProps {
     urls: string[],
     opts: { role?: string; proto?: string; followLinks?: boolean; topics?: string[] },
     onProgress?: (done: number, total: number) => void,
-  ) => Promise<{ added: number; refused: number }>;
+  ) => Promise<{ added: number; updated: number; refused: number }>;
   onListsChanged: () => void;
   onPublishCapability: (
     input: CapabilityInput,
@@ -301,10 +301,10 @@ export function ListsPanel({
         (done, total) => setIndexing((prev) => ({ ...prev, [list.id]: { done, total } })),
       );
       setIndexStatus({
-        kind: result.added > 0 ? 'ok' : 'warn',
-        text: `"${list.name}": ${result.added.toLocaleString()} queued${
-          result.refused > 0 ? `, ${result.refused.toLocaleString()} refused (non-public or invalid)` : ''
-        }.${result.added > 0 && !isRunning ? ' Press Start Crawling to begin.' : ''}`,
+        kind: result.added > 0 || result.updated > 0 ? 'ok' : 'warn',
+        text: `"${list.name}": ${result.added.toLocaleString()} new URLs queued, ${result.updated.toLocaleString()} existing jobs updated${
+          result.refused > 0 ? `, ${result.refused.toLocaleString()} skipped (invalid, private or queue full)` : ''
+        }.${(result.added > 0 || result.updated > 0) && !isRunning ? ' Press Start Crawling to begin.' : ''}`,
       });
     } catch (error) {
       setIndexStatus({ kind: 'err', text: error instanceof Error ? error.message : 'Indexing failed' });
@@ -406,7 +406,7 @@ export function ListsPanel({
         await reloadListings();
         setSvcStatus({
           kind: 'ok',
-          text: `Listing published to ${published.delivered} relay${published.delivered === 1 ? '' : 's'} — ${published.coordinate}. ${queued.added.toLocaleString()} service page${queued.added === 1 ? '' : 's'} queued (saved as "${list.name}").`,
+          text: `Listing published to ${published.delivered} relay${published.delivered === 1 ? '' : 's'} — ${published.coordinate}. ${queued.added.toLocaleString()} service page${queued.added === 1 ? '' : 's'} queued; ${queued.updated.toLocaleString()} existing job${queued.updated === 1 ? '' : 's'} updated (saved as "${list.name}").`,
         });
         setSvcName('');
         setSvcSummary('');

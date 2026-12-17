@@ -24,6 +24,14 @@ describe('C-1 end-to-end: pre-1970 dates never reach the wire', () => {
     expect(parsed.published).toBeUndefined();
   });
 
+  it('parser extracts up to four concise h1 and h2 headings', () => {
+    const parsed = parsePage(
+      page('<h1>Privacy resource guide</h1><h2>Open source tools</h2><h3>Ignored heading level</h3>'),
+      'https://example.com/reference',
+    );
+    expect(parsed.headings).toEqual(['Privacy resource guide', 'Open source tools']);
+  });
+
   it('parser keeps a normal post-1970 publication date', () => {
     const parsed = parsePage(
       page('<meta property="article:published_time" content="2024-06-01T12:00:00Z">'),

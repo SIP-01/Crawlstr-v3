@@ -150,9 +150,9 @@ export function useCrawler() {
       urls: string[],
       opts: { role?: string; proto?: string; followLinks?: boolean; topics?: string[] } = {},
       onProgress?: (done: number, total: number) => void,
-    ): Promise<{ added: number; refused: number }> => {
+    ): Promise<{ added: number; updated: number; refused: number }> => {
       const engine = engineRef.current;
-      if (!engine) return { added: 0, refused: urls.length };
+      if (!engine) return { added: 0, updated: 0, refused: urls.length };
       return engine.importUrls(urls, opts, onProgress);
     },
     [],

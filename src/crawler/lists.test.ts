@@ -106,9 +106,11 @@ describe('lists store', () => {
       source: 'paste',
       role: 'tool',
       proto: 'mcp',
+      topics: ['Nostr', 'Open Source', 'nostr'],
     });
     expect(list.role).toBe('tool');
     expect(list.proto).toBe('mcp');
+    expect(list.topics).toEqual(['nostr', 'open-source']);
   });
 });
 

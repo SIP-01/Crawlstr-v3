@@ -847,7 +847,6 @@ export class CrawlerEngine {
       tags: normalizeSIP01Topics([
         ...(job.topics ?? []),
         ...deriveSIP01Topics({ title: parsed.title, description: parsed.description, keywords: parsed.keywords, headings: parsed.headings, url: indexUrl }),
-        ...parsed.keywords,
       ]),
       source: CRAWLER_SOURCE,
       // Extension registry (spec §9.2): a browser crawler only ever sees clearnet.

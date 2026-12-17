@@ -206,19 +206,30 @@ export function ListsPanel({
     });
   }, [lists, topicFilter, listSort]);
 
-  const addTopic = (value: string) => {
-    const next = normalizeSIP01Topics([...listTopics, value]);
-    if (next.length === listTopics.length) {
-      setAddStatus({
-        kind: 'warn',
-        text: listTopics.length >= 8 ? 'SIP-01 supports at most eight topic tags per observation.' : 'That tag is invalid or already selected.',
-      });
-      return;
+  const addTopics = (values: string[]) => {
+    let next = listTopics;
+    let rejected = false;
+    for (const value of values) {
+      const normalized = normalizeSIP01Topics([...next, value]);
+      if (normalized.length === next.length) {
+        rejected = true;
+        continue;
+      }
+      next = normalized;
     }
     setListTopics(next);
     setTopicSearch('');
-    setAddStatus(null);
+    if (rejected) {
+      setAddStatus({
+        kind: 'warn',
+        text: next.length >= 8 ? 'SIP-01 supports at most eight topic tags per observation.' : 'One or more tags were invalid or already selected.',
+      });
+    } else {
+      setAddStatus(null);
+    }
   };
+
+  const addTopic = (value: string) => addTopics([value]);
 
   const textPreview = addFile ? null : parseUrlList(addText);
 
@@ -556,7 +567,7 @@ export function ListsPanel({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ',') {
                     event.preventDefault();
-                    for (const value of customTopic.split(',').map((item) => item.trim()).filter(Boolean)) addTopic(value);
+                    addTopics(customTopic.split(',').map((item) => item.trim()).filter(Boolean));
                     setCustomTopic('');
                   }
                 }}

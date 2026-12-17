@@ -846,7 +846,7 @@ export class CrawlerEngine {
       // List-level tags lead; deterministic page metadata fills the remaining slots.
       tags: normalizeSIP01Topics([
         ...(job.topics ?? []),
-        ...deriveSIP01Topics({ title: parsed.title, description: parsed.description, keywords: parsed.keywords, url: indexUrl }),
+        ...deriveSIP01Topics({ title: parsed.title, description: parsed.description, keywords: parsed.keywords, headings: parsed.headings, url: indexUrl }),
         ...parsed.keywords,
       ]),
       source: CRAWLER_SOURCE,

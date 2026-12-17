@@ -406,7 +406,7 @@ export function ListsPanel({
         await reloadListings();
         setSvcStatus({
           kind: 'ok',
-          text: `Listing published to ${published.delivered} relay${published.delivered === 1 ? '' : 's'} — ${published.coordinate}. ${queued.added.toLocaleString()} service page${queued.added === 1 ? '' : 's'} queued (saved as "${list.name}").`,
+          text: `Listing published to ${published.delivered} relay${published.delivered === 1 ? '' : 's'} — ${published.coordinate}. ${queued.added.toLocaleString()} service page${queued.added === 1 ? '' : 's'} queued; ${queued.updated.toLocaleString()} existing job${queued.updated === 1 ? '' : 's'} updated (saved as "${list.name}").`,
         });
         setSvcName('');
         setSvcSummary('');

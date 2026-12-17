@@ -85,15 +85,17 @@ export function normalizeSIP01Topics(values: readonly string[]): string[] {
 }
 
 function countMentions(haystack: string, needle: string): number {
+  if (!needle) return 0;
   let count = 0;
   let from = 0;
-  while (needle) {
-    const at = haystack.indexOf(needle, from);
+  const normalizedNeedle = needle.toLowerCase();
+  for (;;) {
+    const at = haystack.indexOf(normalizedNeedle, from);
     if (at === -1) break;
     const before = at === 0 ? ' ' : haystack[at - 1];
-    const after = haystack[at + needle.length] ?? ' ';
+    const after = haystack[at + normalizedNeedle.length] ?? ' ';
     if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) count++;
-    from = at + needle.length;
+    from = at + normalizedNeedle.length;
   }
   return count;
 }
@@ -102,6 +104,7 @@ export interface TopicEvidence {
   title?: string;
   description?: string;
   keywords?: string[];
+  headings?: string[];
   url: string;
 }
 
@@ -110,6 +113,7 @@ export function deriveSIP01Topics(input: TopicEvidence): string[] {
   const title = (input.title ?? '').toLowerCase();
   const description = (input.description ?? '').toLowerCase();
   const keywords = (input.keywords ?? []).join(' ').toLowerCase();
+  const headings = (input.headings ?? []).join(' ').toLowerCase();
   let path = '';
   try {
     path = new URL(input.url).pathname.toLowerCase().replace(/[-_/+.]/g, ' ');
@@ -117,21 +121,26 @@ export function deriveSIP01Topics(input: TopicEvidence): string[] {
     // Invalid URLs are rejected by the crawler admission gate.
   }
 
-  const scored: Array<{ topic: string; score: number }> = [];
+  const hits: Array<{ topic: string; score: number }> = [];
   for (const [topic, aliases] of TOPIC_LEXICON) {
     let score = 0;
     for (const alias of aliases) {
-      const term = alias.toLowerCase();
-      score += countMentions(keywords, term) * 3;
-      score += Math.min(countMentions(title, term), 2) * 3;
-      score += Math.min(countMentions(description, term), 2) * 2;
-      score += countMentions(path, term);
+      const keywordHits = countMentions(keywords, alias);
+      const titleHits = countMentions(title, alias);
+      const headingHits = countMentions(headings, alias);
+      const descriptionHits = countMentions(description, alias);
+      const pathHits = countMentions(path, alias);
+      score += keywordHits * 3
+        + Math.min(titleHits, 2) * 3
+        + Math.min(headingHits, 2) * 2
+        + Math.min(descriptionHits, 2) * 2
+        + pathHits;
     }
-    if (score >= SCORE_THRESHOLD) scored.push({ topic, score });
+    if (score >= SCORE_THRESHOLD) hits.push({ topic, score });
   }
 
-  return scored
-    .sort((a, b) => b.score - a.score || a.topic.localeCompare(b.topic))
+  return hits
+    .sort((a, b) => b.score - a.score)
     .slice(0, MAX_TOPICS)
     .map(({ topic }) => topic);
 }

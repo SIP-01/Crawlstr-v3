@@ -81,6 +81,7 @@ flowchart TD
     ["x", "13c3940b2829e9397d43d54f0145c6b3f792ebbe13674ac6e5de1b354a1b3e7a"],
     ["v", "1"], ["l", "en"], ["source", "crawlstr/v3"],
     ["network", "clearnet"], ["type", "page"],
+    ["t", "nostr"], ["t", "opensource"],
     ["alt", "Web index observation: Example Page"]
   ]
 }
@@ -93,7 +94,7 @@ flowchart TD
 The app ships **no bundled link lists** — the corpus is yours.
 
 - **Lists tab** — paste links or upload a file (.txt, .csv, .json — any text with URLs in it). Lists are saved on this device (IndexedDB), normalized and deduped per SIP-01 §7, and indexed only when you press **Index now**. The list *is* the crawl plan: links are not followed from its pages unless you enable it.
-- **Random Scout** draws its starting points from your lists — fresh-first, then rare, category-weighted, stale, random.
+- **Shared topic taxonomy** — Crawlstr and Indexstr use the same canonical topic IDs and identical deterministic scoring over meta keywords, title, the first four H1/H2 headings, description and URL path. List-level tags travel with each queued URL; page-derived tags fill remaining slots before a SIP-01 kind 39697 event is published. Custom IDs are normalized to lowercase hyphenated values.
 - **Submit your service** — publishes a kind 39698 capability announcement (ORBSTR) signed by your device indexer key, and queues your service pages as observations carrying `role`/`proto` tags. Withdraw replaces the listing with a "withdrawn" status.
 
 ## Why it's different
@@ -101,7 +102,7 @@ The app ships **no bundled link lists** — the corpus is yours.
 Most "decentralized search" projects still run centralized crawlers. Crawlstr makes **every node a crawler** — opt-in, transparent, resource-aware.
 
 - 🎲 **Random Scout** — one button: 5 fresh starting points from *your* lists, weighted toward fresh/rare corners of the web
-- 📋 **Bring your own links** — paste or upload link lists (.txt/.csv/.json); index them on demand. Service owners can submit a service: its pages get indexed with `role`/`proto` tags and a **kind 39698** capability listing goes out so agents can discover it
+- 📋 **Bring your own links** — paste, drag-and-drop or upload link lists (.txt/.csv/.json/.md/.tsv); add topic tags, filter and sort your local library, then index on demand. Service owners can submit a service: its pages get indexed with `role`/`proto` tags and a **kind 39698** capability listing goes out so agents can discover it
 - 🔁 **Adaptive freshness** — changed → recrawl in 24h, unchanged → backs off to 30d; every recrawl is a liveness signal
 - 🕵️ **Pseudonymous by design** — per-device indexer keypair, never your Nostr identity; events carry page metadata, never queries
 - 🐌 **Polite to a fault** — robots.txt, ≤1 in-flight per domain, 5–8s pacing, crawl-trap guards, 7-day negative cache

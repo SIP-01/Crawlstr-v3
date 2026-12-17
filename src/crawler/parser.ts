@@ -62,8 +62,18 @@ export function parsePage(html: string, baseUrl: string): ParsedPage {
   // Keywords → SIP-01 topic tags (validated against TOPIC_RE at build time)
   const keywordsRaw = doc.querySelector('meta[name="keywords"]')?.getAttribute('content')?.trim() ?? '';
   const keywords = keywordsRaw
-    ? keywordsRaw.split(',').map((k) => k.trim()).filter(Boolean).slice(0, 8)
-    : [];
+    .split(',')
+    .map((k) => k.trim())
+    .filter((k) => k.length > 1 && k.length < 60)
+    .slice(0, 20);
+
+  // First headings are strong topical evidence; mirror Indexstr's four-heading limit.
+  const headings: string[] = [];
+  doc.querySelectorAll('h1, h2').forEach((el) => {
+    if (headings.length >= 4) return;
+    const heading = el.textContent?.replace(/\s+/g, ' ').trim();
+    if (heading && heading.length > 3 && heading.length < 200) headings.push(heading);
+  });
 
   // Remove non-content elements
   const removeSelectors = 'script, style, noscript, iframe, nav, footer, header, aside, [role="navigation"], [role="banner"], [role="contentinfo"], .nav, .navbar, .sidebar, .footer, .header, .menu, .ad, .ads, .advertisement, .social-share, .comments';
@@ -111,6 +121,7 @@ export function parsePage(html: string, baseUrl: string): ParsedPage {
     feeds,
     canonical,
     keywords,
+    headings,
     text: text.slice(0, 10000), // Cap text at 10k chars for storage
     language,
     links: [...new Set(links)], // Deduplicate

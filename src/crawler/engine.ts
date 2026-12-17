@@ -35,6 +35,7 @@ import { parsePage } from './parser';
 import { parseFeed, looksLikeFeed, looksLikeSitemap } from './feed';
 import { parseSitemap, sampleUrls } from './sitemap';
 import { normalizeIndexUrl } from './webIndex';
+import { deriveSIP01Topics, normalizeSIP01Topics } from './topics';
 import { hashContent } from './hasher';
 import { shouldCrawlUrl, getSitemaps, robotsUrlFor, hasCachedRules, warmRobots, peekCrawlDelay } from './robots';
 import { isPubliclyFetchable } from './safety';
@@ -389,12 +390,13 @@ export class CrawlerEngine {
    */
   async importUrls(
     urls: string[],
-    opts: { role?: string; proto?: string; followLinks?: boolean } = {},
+    opts: { role?: string; proto?: string; followLinks?: boolean; topics?: string[] } = {},
     onProgress?: (done: number, total: number) => void,
   ): Promise<{ added: number; refused: number }> {
     let added = 0;
     let refused = 0;
     const CHUNK = 500;
+    const topics = normalizeSIP01Topics(opts.topics ?? []);
 
     for (let i = 0; i < urls.length; i += CHUNK) {
       for (const raw of urls.slice(i, i + CHUNK)) {
@@ -416,6 +418,7 @@ export class CrawlerEngine {
           followLinks: opts.followLinks ?? false,
           ...(opts.role ? { role: opts.role } : {}),
           ...(opts.proto ? { proto: opts.proto } : {}),
+          ...(topics.length > 0 ? { topics } : {}),
         });
         added++;
       }
@@ -840,7 +843,11 @@ export class CrawlerEngine {
       image: parsed.image,
       language: parsed.language,
       published: parsed.published,
-      tags: parsed.keywords,
+      // List-level tags lead; deterministic page metadata fills the remaining slots.
+      tags: normalizeSIP01Topics([
+        ...(job.topics ?? []),
+        ...deriveSIP01Topics({ title: parsed.title, description: parsed.description, keywords: parsed.keywords, headings: parsed.headings, url: indexUrl }),
+      ]),
       source: CRAWLER_SOURCE,
       // Extension registry (spec §9.2): a browser crawler only ever sees clearnet.
       network: 'clearnet',

@@ -148,7 +148,7 @@ export function useCrawler() {
   const importUrls = useCallback(
     async (
       urls: string[],
-      opts: { role?: string; proto?: string; followLinks?: boolean } = {},
+      opts: { role?: string; proto?: string; followLinks?: boolean; topics?: string[] } = {},
       onProgress?: (done: number, total: number) => void,
     ): Promise<{ added: number; refused: number }> => {
       const engine = engineRef.current;

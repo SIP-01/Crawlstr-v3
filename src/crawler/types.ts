@@ -14,6 +14,8 @@ export interface CrawlJob {
    *  submission — observations of this URL are emitted with them. */
   role?: string;
   proto?: string;
+  /** User-selected SIP-01 topic tags from an imported link list. */
+  topics?: string[];
   /** false = index this URL only; don't follow its links/feeds/sitemaps.
    *  Imported lists and service submissions use false. */
   followLinks?: boolean;

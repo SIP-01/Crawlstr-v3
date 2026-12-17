@@ -108,7 +108,7 @@ export interface ListsPanelProps {
     urls: string[],
     opts: { role?: string; proto?: string; followLinks?: boolean; topics?: string[] },
     onProgress?: (done: number, total: number) => void,
-  ) => Promise<{ added: number; refused: number }>;
+  ) => Promise<{ added: number; updated: number; refused: number }>;
   onListsChanged: () => void;
   onPublishCapability: (
     input: CapabilityInput,
@@ -301,9 +301,9 @@ export function ListsPanel({
         (done, total) => setIndexing((prev) => ({ ...prev, [list.id]: { done, total } })),
       );
       setIndexStatus({
-        kind: result.added > 0 ? 'ok' : 'warn',
-        text: `"${list.name}": ${result.added.toLocaleString()} queued${
-          result.refused > 0 ? `, ${result.refused.toLocaleString()} refused (non-public or invalid)` : ''
+        kind: result.added > 0 || result.updated > 0 ? 'ok' : 'warn',
+        text: `"${list.name}": ${result.added.toLocaleString()} new URLs queued, ${result.updated.toLocaleString()} existing jobs updated${
+          result.refused > 0 ? `, ${result.refused.toLocaleString()} skipped (invalid, private or queue full)` : ''
         }.${result.added > 0 && !isRunning ? ' Press Start Crawling to begin.' : ''}`,
       });
     } catch (error) {

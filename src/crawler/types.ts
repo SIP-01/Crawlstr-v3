@@ -34,6 +34,8 @@ export interface ParsedPage {
   canonical: string;
   /** meta keywords, split and trimmed (max 8). */
   keywords: string[];
+  /** First four short h1/h2 headings, used by deterministic topic enrichment. */
+  headings?: string[];
   text: string;
   language: string;
   links: string[];
